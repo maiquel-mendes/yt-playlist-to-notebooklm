@@ -1,62 +1,138 @@
-// content.js – versão robusta com scroll e extração direta do DOM
-
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+function getVideoIdFromHref(href) {
+  if (!href) return null;
+  try {
+    const url = new URL(href, 'https://www.youtube.com');
+    const v = url.searchParams.get('v');
+    if (v && v.length > 0) return v;
+  } catch (e) {}
+  
+  const match = href.match(/[?&]v=([^&]+)/);
+  return match && match[1] ? match[1] : null;
+}
+
 async function extractAllVideoIdsFromPlaylist() {
-  // Certifica-se de que estamos numa playlist
   if (!window.location.pathname.startsWith('/playlist')) {
+    console.warn('[Content] Não é uma página de playlist');
     return [];
   }
 
-  const videoIds = new Set();
-
-  // Função para coletar IDs visíveis
-  function collectVisibleIds() {
-    document.querySelectorAll('a[href*="/watch?v="]').forEach(link => {
-      const url = new URL(link.href, 'https://www.youtube.com');
-      const v = url.searchParams.get('v');
-      if (v) videoIds.add(v);
+  function collectFromPlaylistRenderers() {
+    const videoIds = new Set();
+    
+    const videos = document.querySelectorAll('ytd-playlist-video-renderer');
+    
+    videos.forEach(video => {
+      const link = video.querySelector('a[href*="/watch?v="]');
+      if (link) {
+        const href = link.getAttribute('href');
+        const videoId = getVideoIdFromHref(href);
+        if (videoId) videoIds.add(videoId);
+      }
     });
+    
+    return { ids: videoIds, count: videos.length };
   }
 
-  // Rolar até o final da playlist para carregar todos os vídeos
-  const playlistContainer = document.querySelector('#contents.ytd-playlist-video-list-renderer');
-  if (!playlistContainer) {
-    // Tenta outro seletor comum
-    collectVisibleIds();
-    return Array.from(videoIds);
+  let result = collectFromPlaylistRenderers();
+  let selectorUsed = 'ytd-playlist-video-renderer';
+
+  if (result.ids.size === 0) {
+    const fallbackSelectors = [
+      '#contents.ytd-playlist-video-list-renderer a[href*="/watch?v="]',
+      '#playlist a[href*="/watch?v="]',
+      'ytd-playlist-video-list-renderer a[href*="/watch?v="]'
+    ];
+
+    for (const sel of fallbackSelectors) {
+      const elements = document.querySelectorAll(sel);
+      if (elements.length > 0) {
+        selectorUsed = sel;
+        elements.forEach(link => {
+          const href = link.getAttribute('href');
+          const videoId = getVideoIdFromHref(href);
+          if (videoId) result.ids.add(videoId);
+        });
+        if (result.ids.size > 0) break;
+      }
+    }
   }
+
+  const containerToScroll = document.querySelector('#contents') || 
+                            document.querySelector('ytd-playlist-video-list-renderer') ||
+                            document.documentElement;
 
   let lastHeight = 0;
   let attempts = 0;
-  const maxAttempts = 20; // evita loop infinito
+  let sameHeightCount = 0;
+  const maxAttempts = 30;
+  const maxScrollTime = 30000;
+  const scrollDelay = 800;
+  const startTime = Date.now();
 
   while (attempts < maxAttempts) {
-    collectVisibleIds();
-    playlistContainer.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    await sleep(800); // espera o YouTube carregar mais vídeos
-
-    const newHeight = playlistContainer.scrollHeight;
-    if (newHeight === lastHeight) {
-      // Nada novo foi carregado → fim da lista
+    if (Date.now() - startTime > maxScrollTime) {
+      console.warn('[Content] Timeout de scroll atingido');
       break;
+    }
+
+    const current = collectFromPlaylistRenderers();
+    
+    if (current.ids.size > result.ids.size) {
+      result = current;
+    }
+
+    try {
+      containerToScroll.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    } catch (e) {
+      window.scrollTo(0, document.body.scrollHeight);
+    }
+    
+    await sleep(scrollDelay);
+
+    let newHeight;
+    try {
+      newHeight = document.querySelector('#contents')?.scrollHeight || 
+                  document.body.scrollHeight;
+    } catch (e) {
+      newHeight = document.body.scrollHeight;
+    }
+
+    if (newHeight === lastHeight) {
+      sameHeightCount++;
+      if (sameHeightCount >= 3) {
+        break;
+      }
+    } else {
+      sameHeightCount = 0;
     }
     lastHeight = newHeight;
     attempts++;
   }
 
-  collectVisibleIds(); // coleta final
-  return Array.from(videoIds);
+  const finalResult = collectFromPlaylistRenderers();
+  finalResult.ids.forEach(id => result.ids.add(id));
+
+  const uniqueIds = Array.from(result.ids).filter(id => id && typeof id === 'string' && id.length > 0);
+  
+  console.log(`[Content] Extraídos ${uniqueIds.length} vídeos (seletor: ${selectorUsed})`);
+  
+  return uniqueIds;
 }
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "getPlaylistVideos") {
-    // Resposta assíncrona requer true
-    extractAllVideoIdsFromPlaylist().then(ids => {
-      sendResponse(ids);
-    });
-    return true; // necessário para respostas assíncronas
+    extractAllVideoIdsFromPlaylist()
+      .then(ids => {
+        sendResponse({ success: true, ids });
+      })
+      .catch(err => {
+        console.error('[Content] Erro na extração:', err);
+        sendResponse({ success: false, error: err.message });
+      });
+    return true;
   }
 });
