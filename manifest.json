@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "YouTube Playlist → NotebookLM",
+  "version": "1.0",
+  "description": "Extrai vídeos de uma playlist do YouTube para o NotebookLM.",
+  "permissions": [
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://www.youtube.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/playlist*"
+      ],
+      "js": [
+        "content.js"
+      ]
+    }
+  ]
+}
