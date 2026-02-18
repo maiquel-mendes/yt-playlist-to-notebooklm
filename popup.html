@@ -1,32 +1,337 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><style>
-body{width:400px;padding:16px;font-family:Arial,sans-serif}
-input,textarea{width:100%;box-sizing:border-box;margin:8px 0;font-family:Arial,sans-serif}
-input{padding:8px;border:1px solid #ccc;border-radius:4px}
-textarea{height:150px;font-family:monospace;font-size:12px}
-button{padding:8px 16px;background:#4285f4;color:white;border:none;border-radius:4px;cursor:pointer;margin-right:8px}
-button:hover{background:#3367d6}
-button.secondary{background:#6c757d}
-button.secondary:hover{background:#5a6268}
-.error{color:red}
-.info{color:#666;font-size:12px}
-.success{color:green}
-#urlSection{margin-bottom:12px}
-#outputSection{display:none;margin-top:16px;border-top:1px solid #eee;padding-top:16px}
-.stats{background:#f5f5f5;padding:8px;border-radius:4px;margin:8px 0;font-size:13px}
+:root {
+  --primary: #FF0000;
+  --primary-hover: #CC0000;
+  --secondary: #1a1a1a;
+  --secondary-hover: #333;
+  --bg: #FAFAFA;
+  --bg-card: #FFFFFF;
+  --text: #1F1F1F;
+  --text-muted: #666;
+  --border: #E5E5E5;
+  --success: #00C853;
+  --error: #FF5252;
+  --shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+
+[data-theme="dark"] {
+  --bg: #1a1a1a;
+  --bg-card: #2a2a2a;
+  --text: #FFFFFF;
+  --text-muted: #AAA;
+  --border: #444;
+  --shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  width: 400px;
+  min-height: 500px;
+  padding: 0;
+  background: var(--bg);
+  -webkit-app-region: no-drag;
+}
+
+.container {
+  width: 100%;
+  min-height: 100%;
+  padding: 20px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  border-radius: 16px;
+  transition: background 0.3s ease, color 0.3s ease;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.header-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.header-title svg {
+  width: 28px;
+  height: 28px;
+}
+
+.header-title h3 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.theme-toggle {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  color: var(--text);
+}
+
+.theme-toggle:hover {
+  background: var(--border);
+}
+
+.url-section {
+  background: var(--bg-card);
+  padding: 16px;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  margin-bottom: 16px;
+  transition: background 0.3s ease, box-shadow 0.3s ease;
+}
+
+.input-wrapper {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+input[type="text"] {
+  flex: 1;
+  padding: 12px 16px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  font-size: 14px;
+  background: var(--bg);
+  color: var(--text);
+  transition: all 0.2s ease;
+}
+
+input[type="text"]:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+input[type="text"]::placeholder {
+  color: var(--text-muted);
+}
+
+button {
+  padding: 12px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: white;
+}
+
+.btn-primary:hover {
+  background: var(--primary-hover);
+  transform: translateY(-1px);
+}
+
+.btn-secondary {
+  background: var(--secondary);
+  color: white;
+}
+
+.btn-secondary:hover {
+  background: var(--secondary-hover);
+}
+
+.btn-outline {
+  background: transparent;
+  border: 2px solid var(--border);
+  color: var(--text);
+}
+
+.btn-outline:hover {
+  border-color: var(--text-muted);
+}
+
+.status {
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  text-align: center;
+  margin-bottom: 16px;
+  display: none;
+}
+
+.status.show {
+  display: block;
+}
+
+.status.loading {
+  background: rgba(255, 0, 0, 0.1);
+  color: var(--primary);
+}
+
+.status.success {
+  background: rgba(0, 200, 83, 0.1);
+  color: var(--success);
+}
+
+.status.error {
+  background: rgba(255, 82, 82, 0.1);
+  color: var(--error);
+}
+
+.output-section {
+  display: none;
+  background: var(--bg-card);
+  padding: 16px;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.output-section.show {
+  display: block;
+}
+
+.stats {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.stat-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--bg);
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.stat-badge svg {
+  width: 16px;
+  height: 16px;
+}
+
+.output-label {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+  display: block;
+}
+
+textarea {
+  width: 100%;
+  height: 120px;
+  padding: 12px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  font-family: 'SF Mono', Monaco, 'Courier New', monospace;
+  font-size: 12px;
+  background: var(--bg);
+  color: var(--text);
+  resize: none;
+  transition: border-color 0.2s ease;
+}
+
+textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.action-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.action-buttons button {
+  flex: 1;
+}
+
+.spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin-right: 8px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.tip {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 8px;
+}
 </style></head><body>
-<h3>YouTube → NotebookLM</h3>
-<div id="urlSection">
-  <input type="text" id="playlistUrl" placeholder="Cole o link da playlist aqui...">
-  <button id="processUrl">Processar</button>
+<div class="container">
+<header class="header">
+  <div class="header-title">
+    <svg viewBox="0 0 24 24" fill="var(--primary)">
+      <path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/>
+    </svg>
+    <h3>YouTube → NotebookLM</h3>
+  </div>
+  <button class="theme-toggle" id="themeToggle" title="Alternar tema">
+    <svg id="sunIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none">
+      <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+    </svg>
+    <svg id="moonIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+    </svg>
+  </button>
+</header>
+
+<div class="url-section">
+  <div class="input-wrapper">
+    <input type="text" id="playlistUrl" placeholder="Cole o link da playlist aqui...">
+    <button class="btn-primary" id="processUrl">Processar</button>
+  </div>
+  <div id="status"></div>
 </div>
-<div id="status"></div>
-<div id="outputSection">
-  <div class="stats" id="stats"></div>
-  <p>Copie os links abaixo e cole no NotebookLM:</p>
-  <textarea id="links"></textarea><br>
-  <button id="openNotebook">Abrir NotebookLM</button>
-  <button id="copyLinks" class="secondary">Copiar Links</button>
+
+<div class="output-section" id="outputSection">
+  <div class="stats">
+    <span class="stat-badge" id="videoCount">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      <span>0 vídeos</span>
+    </span>
+    <span class="stat-badge" id="totalDuration">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      <span>0min</span>
+    </span>
+  </div>
+  
+  <label class="output-label">Links dos vídeos</label>
+  <textarea id="links" readonly></textarea>
+  
+  <div class="action-buttons">
+    <button class="btn-primary" id="openNotebook">🎧 NotebookLM</button>
+    <button class="btn-secondary" id="copyLinks">📋 Copiar</button>
+  </div>
 </div>
+</div>
+
 <script src="popup.js" defer></script>
 </body></html>

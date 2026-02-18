@@ -2,17 +2,49 @@ document.addEventListener('DOMContentLoaded', async () => {
   const statusEl = document.getElementById('status');
   const outputSection = document.getElementById('outputSection');
   const linksEl = document.getElementById('links');
-  const statsEl = document.getElementById('stats');
   const urlInput = document.getElementById('playlistUrl');
   const processBtn = document.getElementById('processUrl');
+  const themeToggle = document.getElementById('themeToggle');
+  const sunIcon = document.getElementById('sunIcon');
+  const moonIcon = document.getElementById('moonIcon');
+
+  function initTheme() {
+    const savedTheme = localStorage.getItem('theme') || 'light';
+    setTheme(savedTheme);
+  }
+
+  function setTheme(theme) {
+    if (theme === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      sunIcon.style.display = 'block';
+      moonIcon.style.display = 'none';
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+      sunIcon.style.display = 'none';
+      moonIcon.style.display = 'block';
+    }
+    localStorage.setItem('theme', theme);
+  }
+
+  function toggleTheme() {
+    const currentTheme = localStorage.getItem('theme') || 'light';
+    setTheme(currentTheme === 'dark' ? 'light' : 'dark');
+  }
+
+  themeToggle.addEventListener('click', toggleTheme);
+
+  function showLoading(message = 'Carregando vídeos...') {
+    statusEl.innerHTML = `<span class="spinner"></span>${message}`;
+    statusEl.className = 'status loading show';
+  }
 
   function showError(message, tip = '') {
-    let html = `❌ ${message}`;
+    let html = message;
     if (tip) {
-      html += `<br><span style="font-size:11px;color:#666">💡 ${tip}</span>`;
+      html += `<div class="tip">💡 ${tip}</div>`;
     }
     statusEl.innerHTML = html;
-    statusEl.className = 'error';
+    statusEl.className = 'status error show';
   }
 
   function showSuccess(count, totalDuration = null) {
@@ -21,7 +53,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       text += ` (${totalDuration})`;
     }
     statusEl.textContent = text;
-    statusEl.className = 'success';
+    statusEl.className = 'status success show';
   }
 
   function formatDuration(seconds) {
@@ -48,6 +80,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  function updateStats(count, durationStr) {
+    document.querySelector('#videoCount span').textContent = `${count} vídeos`;
+    document.querySelector('#totalDuration span').textContent = durationStr || '0min';
+  }
+
   async function processTab(tab, isRetry = false) {
     if (!tab || !tab.id) {
       showError('Nenhuma aba ativa encontrada.');
@@ -60,8 +97,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     if (!isRetry) {
-      statusEl.textContent = '⏳ Carregando vídeos... (pode levar alguns segundos)';
-      statusEl.className = '';
+      showLoading('Carregando vídeos...');
     }
 
     const MAX_RETRIES = 3;
@@ -73,7 +109,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
       if (attempt > 0) {
-        statusEl.textContent = `⏳ Tentativa ${attempt + 1}/${MAX_RETRIES}...`;
+        showLoading(`Tentativa ${attempt + 1}/${MAX_RETRIES}...`);
         await new Promise(r => setTimeout(r, RETRY_DELAY));
       }
 
@@ -153,13 +189,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     linksEl.value = validVideos.map(v => `https://www.youtube.com/watch?v=${v.id}`).join('\n');
     
-    let statsHtml = `📺 ${validVideos.length} vídeos`;
-    if (durationStr) {
-      statsHtml += ` | ⏱️ Duração total: ${durationStr}`;
-    }
-    statsEl.innerHTML = statsHtml;
+    updateStats(validVideos.length, durationStr);
     
-    outputSection.style.display = 'block';
+    outputSection.classList.add('show');
     showSuccess(validVideos.length, durationStr);
 
     document.getElementById('openNotebook').addEventListener('click', () => {
@@ -171,7 +203,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.execCommand('copy');
       const btn = document.getElementById('copyLinks');
       const originalText = btn.textContent;
-      btn.textContent = 'Copiado!';
+      btn.textContent = '✅ Copiado!';
       setTimeout(() => btn.textContent = originalText, 2000);
     });
   }
@@ -181,8 +213,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (tabs && tabs.length > 0) {
         const currentTab = tabs[0];
         
-        statusEl.textContent = '⏳ Abrindo playlist...';
-        statusEl.className = '';
+        showLoading('Abrindo playlist...');
 
         chrome.tabs.update(currentTab.id, { url: url }, (updatedTab) => {
           if (chrome.runtime.lastError) {
@@ -229,6 +260,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     openAndProcessPlaylist(url);
   });
 
+  initTheme();
+
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
@@ -237,7 +270,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       processTab(tab);
     } else {
       statusEl.textContent = 'Cole o link da playlist acima ou abra uma.';
-      statusEl.className = 'info';
+      statusEl.className = 'status info show';
     }
   } catch (err) {
     console.error('[Popup Error]', err);
