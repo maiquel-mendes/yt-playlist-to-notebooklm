@@ -14,6 +14,23 @@ function getVideoIdFromHref(href) {
   return match && match[1] ? match[1] : null;
 }
 
+function parseDuration(durationStr) {
+  if (!durationStr) return 0;
+  
+  const match = durationStr.match(/(\d+):(\d+)/);
+  if (!match) return 0;
+  
+  const minutes = parseInt(match[1]) || 0;
+  const seconds = parseInt(match[2]) || 0;
+  
+  if (durationStr.includes(':') && durationStr.split(':').length === 3) {
+    const hours = minutes;
+    return hours * 3600 + seconds * 60;
+  }
+  
+  return minutes * 60 + seconds;
+}
+
 async function extractAllVideoIdsFromPlaylist() {
   if (!window.location.pathname.startsWith('/playlist')) {
     console.warn('[Content] Não é uma página de playlist');
@@ -21,26 +38,50 @@ async function extractAllVideoIdsFromPlaylist() {
   }
 
   function collectFromPlaylistRenderers() {
-    const videoIds = new Set();
+    const videos = [];
+    const seenIds = new Set();
     
-    const videos = document.querySelectorAll('ytd-playlist-video-renderer');
+    const elements = document.querySelectorAll('ytd-playlist-video-renderer');
     
-    videos.forEach(video => {
+    elements.forEach(video => {
       const link = video.querySelector('a[href*="/watch?v="]');
-      if (link) {
-        const href = link.getAttribute('href');
-        const videoId = getVideoIdFromHref(href);
-        if (videoId) videoIds.add(videoId);
+      if (!link) return;
+      
+      const href = link.getAttribute('href');
+      const videoId = getVideoIdFromHref(href);
+      if (!videoId || seenIds.has(videoId)) return;
+      
+      seenIds.add(videoId);
+      
+      let duration = 0;
+      const durationEl = video.querySelector('#text') || 
+                        video.querySelector('.ytp-time-duration') ||
+                        video.querySelector('span[aria-label*="minuto"]') ||
+                        video.querySelector('span[aria-label*="minute"]');
+      
+      if (durationEl) {
+        const ariaLabel = durationEl.getAttribute('aria-label') || durationEl.textContent || '';
+        duration = parseDuration(ariaLabel);
       }
+      
+      if (duration === 0) {
+        const lengthText = video.textContent || '';
+        const lengthMatch = lengthText.match(/(\d+):(\d+)/);
+        if (lengthMatch) {
+          duration = parseDuration(lengthMatch[0]);
+        }
+      }
+      
+      videos.push({ id: videoId, duration });
     });
     
-    return { ids: videoIds, count: videos.length };
+    return videos;
   }
 
   let result = collectFromPlaylistRenderers();
   let selectorUsed = 'ytd-playlist-video-renderer';
 
-  if (result.ids.size === 0) {
+  if (result.length === 0) {
     const fallbackSelectors = [
       '#contents.ytd-playlist-video-list-renderer a[href*="/watch?v="]',
       '#playlist a[href*="/watch?v="]',
@@ -51,12 +92,16 @@ async function extractAllVideoIdsFromPlaylist() {
       const elements = document.querySelectorAll(sel);
       if (elements.length > 0) {
         selectorUsed = sel;
+        const seenIds = new Set();
         elements.forEach(link => {
           const href = link.getAttribute('href');
           const videoId = getVideoIdFromHref(href);
-          if (videoId) result.ids.add(videoId);
+          if (videoId && !seenIds.has(videoId)) {
+            seenIds.add(videoId);
+            result.push({ id: videoId, duration: 0 });
+          }
         });
-        if (result.ids.size > 0) break;
+        if (result.length > 0) break;
       }
     }
   }
@@ -81,7 +126,7 @@ async function extractAllVideoIdsFromPlaylist() {
 
     const current = collectFromPlaylistRenderers();
     
-    if (current.ids.size > result.ids.size) {
+    if (current.length > result.length) {
       result = current;
     }
 
@@ -114,20 +159,23 @@ async function extractAllVideoIdsFromPlaylist() {
   }
 
   const finalResult = collectFromPlaylistRenderers();
-  finalResult.ids.forEach(id => result.ids.add(id));
+  const seenIds = new Set(result.map(v => v.id));
+  finalResult.forEach(v => {
+    if (!seenIds.has(v.id)) {
+      result.push(v);
+    }
+  });
 
-  const uniqueIds = Array.from(result.ids).filter(id => id && typeof id === 'string' && id.length > 0);
+  console.log(`[Content] Extraídos ${result.length} vídeos (seletor: ${selectorUsed})`);
   
-  console.log(`[Content] Extraídos ${uniqueIds.length} vídeos (seletor: ${selectorUsed})`);
-  
-  return uniqueIds;
+  return result;
 }
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "getPlaylistVideos") {
     extractAllVideoIdsFromPlaylist()
-      .then(ids => {
-        sendResponse({ success: true, ids });
+      .then(videos => {
+        sendResponse({ success: true, videos });
       })
       .catch(err => {
         console.error('[Content] Erro na extração:', err);
